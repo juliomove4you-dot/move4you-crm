@@ -1,10 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Só a conta da unidade lê e grava. Troque pelo e-mail que você criou no Firebase.
+    // Só a conta da unidade (Unidade Alameda) lê e grava. Qualquer outro acesso é negado.
     match /{document=**} {
-      allow read, write: if request.auth != null
-        && request.auth.token.email == "EMAIL_DA_UNIDADE";
+      allow read, write: if request.auth != null && request.auth.uid == "ZHfBem5ejkeBL8QDVqSlBpUi7Hc2";
     }
   }
 }
