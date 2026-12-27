@@ -1,0 +1,25 @@
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script>
+/* Versão site: o banco é o Firebase Firestore e o aparelho entra uma vez com a conta da unidade. */
+(function(){
+  let pronto;const dbP=new Promise(r=>pronto=r);
+  window.claude={use:async n=>n==='db'?dbP:n==='user'?dbP.then(d=>d?{isOwner:async()=>true,canEdit:async()=>true}:null):null};
+  const C=window.FIREBASE_CONFIG||{},ok=typeof firebase!=='undefined'&&C.apiKey&&!/^COLE/.test(C.apiKey);
+  const gate=()=>document.getElementById('fbgate');
+  function mostra(msg){const g=gate();if(!g)return;g.style.display='flex';if(msg)g.querySelector('#fbmsg').textContent=msg}
+  if(!ok){pronto(null);document.addEventListener('DOMContentLoaded',()=>mostra(typeof firebase==='undefined'?'Sem internet para carregar o sistema. Verifique a conexão e recarregue.':'Configuração do Firebase pendente (arquivo config.js).'));return}
+  firebase.initializeApp(C);const fs=firebase.firestore();
+  try{fs.settings({ignoreUndefinedProperties:true,merge:true})}catch(e){}
+  fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+  let entrou=false;
+  firebase.auth().onAuthStateChanged(u=>{if(u){const g=gate();if(g)g.style.display='none';if(!entrou){entrou=true;pronto(fs)}}else{if(entrou)location.reload();else mostra()}});
+  document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('fbok');if(!b)return;
+    const go=async()=>{const e=document.getElementById('fbemail').value.trim(),s=document.getElementById('fbsenha').value,m=document.getElementById('fbmsg');
+      if(!e||!s){m.textContent='Digite o e-mail e a senha da unidade.';return}b.disabled=true;m.textContent='Entrando...';
+      try{await firebase.auth().signInWithEmailAndPassword(e,s);m.textContent=''}catch(er){m.textContent=/network/i.test(er.code||'')?'Sem internet. Tente de novo.':'E-mail ou senha incorretos.'}b.disabled=false};
+    b.onclick=go;document.getElementById('fbsenha').addEventListener('keydown',ev=>{if(ev.key==='Enter')go()})});
+})();
+</script>

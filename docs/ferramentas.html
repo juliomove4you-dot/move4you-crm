@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Move4you CRM · Ferramentas</title>
+<style>body{font-family:system-ui,sans-serif;background:#141614;color:#fff;max-width:640px;margin:0 auto;padding:28px 20px;line-height:1.5}
+h1{font-size:26px}section{background:#1e221f;border-radius:14px;padding:18px;margin:16px 0}button,input{font:inherit}
+button{padding:12px 16px;border:0;border-radius:10px;background:#22985a;color:#fff;font-weight:700;cursor:pointer}button.sec{background:#3a403c}
+input[type=email],input[type=password]{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #3a403c;background:#141614;color:#fff;margin:4px 0 12px}
+.m{color:#b9c2bc}.err{color:#ffb4a8}a{color:#7fd4a4}</style></head><body>
+<h1>Ferramentas do CRM</h1><p class="m">Backup e importação de dados. Use só se souber o que está fazendo. <a href="./">Voltar ao CRM</a></p>
+<section id="login"><h2>Entrar</h2><label>E-mail da unidade<input id="em" type="email"></label><label>Senha<input id="pw" type="password"></label><button id="ent">Entrar</button><p id="lm" class="err"></p></section>
+<div id="tools" hidden>
+<section><h2>Baixar backup</h2><p class="m">Gera um arquivo com todos os dados do CRM. Guarde em lugar seguro: ele tem nomes e telefones de clientes.</p><button id="exp">Baixar backup (.json)</button> <span id="xm" class="m"></span></section>
+<section><h2>Importar backup</h2><p class="m">Envia para o banco os dados de um arquivo de backup. Documentos com o mesmo código são substituídos. Nada é apagado.</p><input id="arq" type="file" accept=".json,application/json"><p><button id="imp">Importar</button> <span id="im" class="m"></span></p></section>
+<section><h2>Este aparelho</h2><p class="m">Desconecta a conta da unidade deste aparelho. Para usar o CRM de novo será preciso o e-mail e a senha.</p><button class="sec" id="out">Sair deste aparelho</button></section></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script>
+const COLS=['leads','agenda','sorteios','config','equipe','metas','feedback','cobrancas','indicacoes','caixa','caixadia','vistos','assiduidade','retencao'];
+const $=s=>document.querySelector(s);
+firebase.initializeApp(window.FIREBASE_CONFIG);const fs=firebase.firestore();try{fs.settings({ignoreUndefinedProperties:true,merge:true})}catch(e){}
+firebase.auth().onAuthStateChanged(u=>{$('#login').hidden=!!u;$('#tools').hidden=!u});
+$('#ent').onclick=async()=>{try{await firebase.auth().signInWithEmailAndPassword($('#em').value.trim(),$('#pw').value)}catch(e){$('#lm').textContent='E-mail ou senha incorretos.'}};
+$('#out').onclick=()=>firebase.auth().signOut();
+$('#exp').onclick=async()=>{$('#xm').textContent='Lendo...';const out={};let n=0;
+  for(const c of COLS){const s=await fs.collection(c).get();out[c]={};s.forEach(d=>{out[c][d.id]=d.data();n++})}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:'application/json'}));a.download='move4you-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();$('#xm').textContent=n+' registros no arquivo.'};
+$('#imp').onclick=async()=>{const f=$('#arq').files[0],m=$('#im');if(!f){m.textContent='Escolha o arquivo.';return}
+  let d;try{d=JSON.parse(await f.text())}catch(e){m.textContent='Arquivo inválido.';return}
+  const ops=[];Object.entries(d).forEach(([c,docs])=>{if(!COLS.includes(c)||!docs||typeof docs!=='object')return;Object.entries(docs).forEach(([id,v])=>ops.push([c,id,v]))});
+  if(!ops.length){m.textContent='Nenhum dado reconhecido no arquivo.';return}
+  if(!confirm('Importar '+ops.length+' registros para o banco?'))return;
+  let feitos=0;for(let i=0;i<ops.length;i+=400){const b=fs.batch();ops.slice(i,i+400).forEach(([c,id,v])=>b.set(fs.collection(c).doc(id),v));await b.commit();feitos+=Math.min(400,ops.length-i);m.textContent=feitos+' de '+ops.length+'...'}
+  m.textContent='Pronto: '+feitos+' registros importados.'};
+</script></body></html>
